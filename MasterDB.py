@@ -5,6 +5,7 @@ import httpx
 import argparse
 import uvicorn
 from seed_data import RIDERS
+import asyncio
 
 class SkillLevel(str, Enum):
     beginner = "beginner"
@@ -30,6 +31,9 @@ class RiderInventory:
             "skill": skill,
         }
 
+    def get_rider(self, user: str):
+        return self.riders[user]
+
     def get_all_riders(self):
         return self.riders
 
@@ -47,15 +51,30 @@ class RiderInventory:
 app = FastAPI()
 inventory = RiderInventory()
 inventory.seed(RIDERS)
+DELAY = 0.1
+read_lock = asyncio.Lock()
 
 @app.post("/write")
-def write_rider(user: str, rider: Rider):
-    inventory.write_rider(user, rider.height, rider.snowboard, rider.favorite_mountain, rider.skill)
+async def write_rider(user: str, rider: Rider):
+    async with read_lock:
+        await asyncio.sleep(DELAY)
+        inventory.write_rider(user, rider.height, rider.snowboard, rider.favorite_mountain, rider.skill)
     return {"status": "ok", "user": user}
 
+@app.get('/read')
+async def read_rider(user: str):
+    async with read_lock:
+        await asyncio.sleep(DELAY)
+        rider = inventory.get_rider(user)
+    if rider is None:
+        raise HTTPException(status_code=404, detail=f"No rider with user '{user}'")
+    return {"user": user, **rider}
+
 @app.get("/read_all")
-def read_all_riders():
-    riders = inventory.get_all_riders()
+async def read_all_riders():
+    async with read_lock:
+        await asyncio.sleep(DELAY)
+        riders = inventory.get_all_riders()
     return {"count": len(riders), "riders": riders}
 
 

@@ -34,12 +34,17 @@ def terminal_listener():
     """
     while True:
         try:
-            cmd = input("\nPlease select the following operations: write | read_all | quit ").strip()
+            cmd = input("\nPlease select the following operations: write | read | read_all | quit ").strip()
 
             if cmd == "read_all": 
                 res = httpx.get(f"{SERVER_URL}/read_all")
                 print("Current Snowboarders Invenotry:", res.json())
 
+            elif cmd == "read":
+                user = input("user: ").strip()
+                res = httpx.get(f"{SERVER_URL}/read", params={"user": user})
+                print(res.json())
+        
             elif cmd == "write":
                 user = input("user: ").strip()
                 height = float(input("height: ").strip())
