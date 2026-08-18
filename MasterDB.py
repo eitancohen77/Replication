@@ -4,6 +4,7 @@ from enum import Enum
 import httpx
 import argparse
 import uvicorn
+from seed_data import RIDERS
 
 class SkillLevel(str, Enum):
     beginner = "beginner"
@@ -32,9 +33,20 @@ class RiderInventory:
     def get_all_riders(self):
         return self.riders
 
+    def seed(self, data: dict):
+        for user, rider in data.items():
+            self.write_rider(
+                user,
+                rider["height"],
+                rider["snowboard"],
+                rider["favorite_mountain"],
+                rider["skill"]
+            )
+
 
 app = FastAPI()
 inventory = RiderInventory()
+inventory.seed(RIDERS)
 
 @app.post("/write")
 def write_rider(user: str, rider: Rider):
@@ -45,6 +57,7 @@ def write_rider(user: str, rider: Rider):
 def read_all_riders():
     riders = inventory.get_all_riders()
     return {"count": len(riders), "riders": riders}
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
