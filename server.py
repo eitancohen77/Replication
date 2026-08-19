@@ -111,7 +111,6 @@ async def run_load_test():
             tasks.append(read_rider(req["user"]))
         else:
             tasks.append(write_rider(req["user"], Rider(**req["data"])))
-        print(f"finished {req["type"]} Request from one database system")
 
     await asyncio.gather(*tasks)
     single_elapsed = time.perf_counter() - start
@@ -125,7 +124,6 @@ async def run_load_test():
                 tasks.append(read_rider(req["user"]))
             else:
                 tasks.append(write_rider(req["user"], Rider(**req["data"])))
-            print(f"finished {req["type"]} Request from replica system")
 
         await asyncio.gather(*tasks)
         replica_elapsed = time.perf_counter() - start
