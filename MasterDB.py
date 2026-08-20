@@ -58,6 +58,7 @@ read_lock = asyncio.Lock()
 ROLE = None
 MASTER_URL = None
 SYNC_INTERVAL = 5
+LOCATION = None
 
 write_log = []
 seq_counter = itertools.count(1)
@@ -143,14 +144,19 @@ if __name__ == "__main__":
     parser.add_argument("--role", choices=["master", "replica"], default="master")
     parser.add_argument("--master-port", type=int, help="Required when --role is replica")
     parser.add_argument("--sync-interval", type=int, default=5)
+    parser.add_argument("--location", type=str, default=None, help="example: new_york")
     args = parser.parse_args()
 
     ROLE = args.role
+    LOCATION = args.location
     if ROLE == "replica":
         if not args.master_port:
             parser.error("--master-port is required when --role replica")
         MASTER_URL = f"http://localhost:{args.master_port}"
 
-    print(f"MasterDB starting as {ROLE} on port {args.port}" + (f", syncing from {MASTER_URL}" if MASTER_URL else ""))
+    print(f"Master Database starting as {ROLE} on port {args.port}" 
+          + (f", location={LOCATION}" if LOCATION else "")
+          + (f", syncing from {MASTER_URL}" if MASTER_URL else "")
+        )
         
     uvicorn.run(app, host="localhost", port=args.port)
