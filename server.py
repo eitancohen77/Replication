@@ -139,7 +139,7 @@ async def run_load_test():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, required=True)
-    parser.add_argument("--db_port", type=int, required=True, default =9000)
+    parser.add_argument("--db-port", type=int, required=True, default =9000)
     parser.add_argument("--load-test", action="store_true", help="Run the load test instead of starting the server")
 
     args = parser.parse_args()
