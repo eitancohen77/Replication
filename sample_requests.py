@@ -1,6 +1,7 @@
 # 100 requests: 90 reads (random users) + 10 writes, shuffled into random order.
 
 REQUESTS = [
+    {"type": "write", "user": "loadtest_4", "data": {"height": 5.5, "snowboard": "Ride Warpig", "favorite_mountain": "Park City", "skill": "beginner"}},
     {"type": "read", "user": "casey"},
     {"type": "read", "user": "morgan"},
     {"type": "read", "user": "sam"},
@@ -22,7 +23,6 @@ REQUESTS = [
     {"type": "read", "user": "riley"},
     {"type": "read", "user": "morgan"},
     {"type": "read", "user": "quinn"},
-    {"type": "write", "user": "loadtest_4", "data": {"height": 5.5, "snowboard": "Ride Warpig", "favorite_mountain": "Park City", "skill": "beginner"}},
     {"type": "read", "user": "jamie"},
     {"type": "read", "user": "harper"},
     {"type": "read", "user": "casey"},
@@ -101,4 +101,5 @@ REQUESTS = [
     {"type": "write", "user": "loadtest_1", "data": {"height": 6.1, "snowboard": "Lib Tech Orca", "favorite_mountain": "Jackson Hole", "skill": "pro"}},
     {"type": "read", "user": "harper"},
     {"type": "read", "user": "jamie"},
+    {"type": "read", "user": "loadtest_4"},
 ]

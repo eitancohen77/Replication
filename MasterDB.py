@@ -6,6 +6,7 @@ import argparse
 import uvicorn
 from seed_data import RIDERS
 import asyncio
+import itertools
 
 class SkillLevel(str, Enum):
     beginner = "beginner"
@@ -32,7 +33,7 @@ class RiderInventory:
         }
 
     def get_rider(self, user: str):
-        return self.riders[user]
+        return self.riders.get(user)
 
     def get_all_riders(self):
         return self.riders
@@ -51,14 +52,28 @@ class RiderInventory:
 app = FastAPI()
 inventory = RiderInventory()
 inventory.seed(RIDERS)
-DELAY = 0.1
+DELAY = 0.5
 read_lock = asyncio.Lock()
+
+ROLE = None
+MASTER_URL = None
+SYNC_INTERVAL = 5
+
+write_log = []
+seq_counter = itertools.count(1)
 
 @app.post("/write")
 async def write_rider(user: str, rider: Rider):
     async with read_lock:
         await asyncio.sleep(DELAY)
         inventory.write_rider(user, rider.height, rider.snowboard, rider.favorite_mountain, rider.skill)
+        # A write log that the replicas will use every x interval time.
+        if ROLE == "master":
+            write_log.append({
+                "seq": next(seq_counter),
+                "user": user,
+                "data": rider.model_dump(),
+            })
     return {"status": "ok", "user": user}
 
 @app.get('/read')
@@ -77,9 +92,65 @@ async def read_all_riders():
         riders = inventory.get_all_riders()
     return {"count": len(riders), "riders": riders}
 
+@app.get("/replication/pull")
+async def replication_pull(after: int = 0):
+    """
+    A function that is called by the replicas. Returns every write logged after sequence number
+    'after' so a replica can cathc up to wherever it left off
+    """
+    entries = [entry for entry in write_log if entry["seq"] > after]
+    latest_seq = write_log[-1]["seq"] if write_log else after
+    return {"entries": entries, "latest_seq": latest_seq}
+
+async def replica_sync_loop():
+    """
+    Runs only when ROLE == "replica". Every SYNC_INTERVAL seconds, pulls
+    any writes the replica hasn't seen yet from the master's write_log
+    and applies them locally -- this IS the asynchronous replication:
+    the replica can be stale for up to SYNC_INTERVAL seconds.
+    """
+    last_seq = 0
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        while True:
+            await asyncio.sleep(SYNC_INTERVAL)
+            try:
+                res = await client.get(f"{MASTER_URL}/replication/pull", params={"after": last_seq})
+                payload = res.json()
+                for entry in payload["entries"]:
+                    async with read_lock:
+                        inventory.write_rider(
+                            entry["user"],
+                            entry["data"]["height"],
+                            entry["data"]["snowboard"],
+                            entry["data"]["favorite_mountain"],
+                            entry["data"]["skill"],
+                        )
+                if payload["entries"]:
+                    print(f"[replica sync] applied {len(payload['entries'])} write(s), now at seq {payload['latest_seq']}")
+                last_seq = payload["latest_seq"]
+            except Exception as e:
+                print(f"[replica sync] failed: {e}")
+
+@app.on_event("startup")
+async def start_replica_sync():
+    if ROLE == "replica":
+        asyncio.create_task(replica_sync_loop())
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default = 9000)
+    parser.add_argument("--role", choices=["master", "replica"], default="master")
+    parser.add_argument("--master-port", type=int, help="Required when --role is replica")
+    parser.add_argument("--sync-interval", type=int, default=5)
     args = parser.parse_args()
+
+    ROLE = args.role
+    if ROLE == "replica":
+        if not args.master_port:
+            parser.error("--master-port is required when --role replica")
+        MASTER_URL = f"http://localhost:{args.master_port}"
+
+    print(f"MasterDB starting as {ROLE} on port {args.port}" + (f", syncing from {MASTER_URL}" if MASTER_URL else ""))
+        
     uvicorn.run(app, host="localhost", port=args.port)

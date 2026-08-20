@@ -6,6 +6,8 @@ import sys
 
 REPLICA_REGISTRY = "replicas.json"
 BASE_REPLICA_PORT = 9001
+MASTER_PORT = 9000
+SYNC_INTERVAL = 5
 
 
 def launch_replicas():
@@ -34,14 +36,19 @@ def launch_replicas():
         log_file = open(f"logs/replica_{port}.log", "w") # We use w because everytime we run this file it wipes everything in log folder and starts anew.
 
         proc = subprocess.Popen(
-            [sys.executable, "MasterDB.py", "--port", str(port)],
+            [sys.executable, "MasterDB.py", 
+             "--port", str(port),
+             "--role", "replica",
+             "--master-port", str(MASTER_PORT),
+             "--sync-interval", str(SYNC_INTERVAL)
+            ],
             stdout=log_file,
             stderr=subprocess.STDOUT,
         )
 
         processes.append(proc)
         ports.append(port)
-        print(f"Launched replica-{i} on port {port} (pid {proc.pid})")
+        print(f"Launched replica-{i} on port {port} (pid {proc.pid}), syncing every {SYNC_INTERVAL} seconds")
 
     # give uvicorn a moment to actually bind each port before anyone tries to hit it
     time.sleep(1.5)
