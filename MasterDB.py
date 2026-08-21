@@ -60,12 +60,14 @@ MASTER_URL = None
 SYNC_INTERVAL = 5
 LOCATION = None
 PEER_URL = None
+GEO_LATENCY = 0.15
 
 write_log = []
 seq_counter = itertools.count(1)
 
 @app.post("/write")
-async def write_rider(user: str, rider: Rider):
+async def write_rider(user: str, rider: Rider, client_location: str | None = None):
+    geo_delay(client_location)
     async with read_lock:
         await asyncio.sleep(DELAY)
         inventory.write_rider(user, rider.height, rider.snowboard, rider.favorite_mountain, rider.skill)
@@ -79,7 +81,8 @@ async def write_rider(user: str, rider: Rider):
     return {"status": "ok", "user": user}
 
 @app.get('/read')
-async def read_rider(user: str):
+async def read_rider(user: str, client_location: str | None = None):
+    geo_delay(client_location)
     async with read_lock:
         await asyncio.sleep(DELAY)
         rider = inventory.get_rider(user)
@@ -88,7 +91,8 @@ async def read_rider(user: str):
     return {"user": user, **rider}
 
 @app.get("/read_all")
-async def read_all_riders():
+async def read_all_riders(client_location: str | None = None):
+    geo_delay(client_location)
     async with read_lock:
         await asyncio.sleep(DELAY)
         riders = inventory.get_all_riders()
@@ -103,6 +107,10 @@ async def replication_pull(after: int = 0):
     entries = [entry for entry in write_log if entry["seq"] > after]
     latest_seq = write_log[-1]["seq"] if write_log else after
     return {"entries": entries, "latest_seq": latest_seq}
+
+async def geo_delay(client_location: str | None):
+    if client_location and LOCATION and client_location != LOCATION:
+        await asyncio.sleep(GEO_LATENCY)
 
 async def replica_sync_loop():
     """
