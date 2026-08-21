@@ -59,6 +59,7 @@ ROLE = None
 MASTER_URL = None
 SYNC_INTERVAL = 5
 LOCATION = None
+PEER_URL = None
 
 write_log = []
 seq_counter = itertools.count(1)
@@ -132,10 +133,35 @@ async def replica_sync_loop():
             except Exception as e:
                 print(f"[replica sync] failed: {e}")
 
+async def sync_loop(source_url: str, label: str):
+    last_seq = 0
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        while True:
+            await asyncio.sleep(SYNC_INTERVAL)
+            try:
+                res = await client.get(f"{source_url}/replication/pull", params={"after": last_seq})
+                payload = res.json()
+                for entry in payload["entries"]:
+                    async with read_lock:
+                        inventory.write_rider(
+                            entry["user"],
+                            entry["data"]["height"],
+                            entry["data"]["snowboard"],
+                            entry["data"]["favorite_mountain"],
+                            entry["data"]["skill"],
+                        )
+                if payload["entries"]:
+                    print(f"[{label} sync] applied {len(payload['entries'])} write(s), now at seq {payload['latest_seq']}")
+                    last_seq = payload["latest_seq"]
+            except Exception as e:
+                print(f"[{label} sync] failed: {e}")
+
 @app.on_event("startup")
 async def start_replica_sync():
     if ROLE == "replica":
         asyncio.create_task(replica_sync_loop())
+    if PEER_URL:
+        asyncio.create_task(sync_loop(PEER_URL, "peer"))
 
 
 if __name__ == "__main__":
@@ -145,6 +171,7 @@ if __name__ == "__main__":
     parser.add_argument("--master-port", type=int, help="Required when --role is replica")
     parser.add_argument("--sync-interval", type=int, default=5)
     parser.add_argument("--location", type=str, default=None, help="example: new_york")
+    parser.add_argument("--peer-port", type=int, help="Another master's port, for master-master sync")
     args = parser.parse_args()
 
     ROLE = args.role
@@ -154,9 +181,13 @@ if __name__ == "__main__":
             parser.error("--master-port is required when --role replica")
         MASTER_URL = f"http://localhost:{args.master_port}"
 
+    if args.peer_port:
+        PEER_URL = f"http://localhost:{args.peer_port}"
+
     print(f"Master Database starting as {ROLE} on port {args.port}" 
           + (f", location={LOCATION}" if LOCATION else "")
           + (f", syncing from {MASTER_URL}" if MASTER_URL else "")
+          + (f", peer-syncing with {PEER_URL}" if PEER_URL else "")
         )
         
     uvicorn.run(app, host="localhost", port=args.port)
