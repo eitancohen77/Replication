@@ -52,7 +52,7 @@ class RiderInventory:
 app = FastAPI()
 inventory = RiderInventory()
 inventory.seed(RIDERS)
-DELAY = 0.5
+DELAY = 0.15
 read_lock = asyncio.Lock()
 
 ROLE = None
@@ -60,14 +60,14 @@ MASTER_URL = None
 SYNC_INTERVAL = 5
 LOCATION = None
 PEER_URL = None
-GEO_LATENCY = 0.15
+GEO_LATENCY = 0.5
 
 write_log = []
 seq_counter = itertools.count(1)
 
 @app.post("/write")
 async def write_rider(user: str, rider: Rider, client_location: str | None = None):
-    geo_delay(client_location)
+    await geo_delay(client_location)
     async with read_lock:
         await asyncio.sleep(DELAY)
         inventory.write_rider(user, rider.height, rider.snowboard, rider.favorite_mountain, rider.skill)
@@ -82,7 +82,7 @@ async def write_rider(user: str, rider: Rider, client_location: str | None = Non
 
 @app.get('/read')
 async def read_rider(user: str, client_location: str | None = None):
-    geo_delay(client_location)
+    await geo_delay(client_location)
     async with read_lock:
         await asyncio.sleep(DELAY)
         rider = inventory.get_rider(user)
@@ -92,7 +92,7 @@ async def read_rider(user: str, client_location: str | None = None):
 
 @app.get("/read_all")
 async def read_all_riders(client_location: str | None = None):
-    geo_delay(client_location)
+    await geo_delay(client_location)
     async with read_lock:
         await asyncio.sleep(DELAY)
         riders = inventory.get_all_riders()
